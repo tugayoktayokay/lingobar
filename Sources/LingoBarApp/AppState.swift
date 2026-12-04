@@ -11,10 +11,17 @@ final class AppState: ObservableObject {
     @Published var outputText: String = ""
     @Published var detectedPairLabel: String = "TR ↔ EN"
     @Published var style: RewriteStyle = .translate
-    @Published var isTranslating: Bool = false
+    @Published var isTranslating: Bool = false {
+        didSet { onActivityChanged?(isTranslating) }
+    }
     @Published var errorMessage: String?
     @Published var copiedToast: Bool = false
     @Published var launchAtLogin: Bool = false
+    @Published var launchAtLoginError: String?
+    @Published var accessibilityGranted: Bool = false
+    @Published var isInApplicationsFolder: Bool = false
+
+    var onActivityChanged: ((Bool) -> Void)?
 
     private let store = SettingsStore()
     private var activeTask: Task<Void, Never>?
@@ -22,11 +29,105 @@ final class AppState: ObservableObject {
     init() {
         self.settings = store.load()
         self.launchAtLogin = Self.readLaunchAtLogin()
+        refreshSystemStatus()
+    }
+
+    func refreshSystemStatus() {
+        accessibilityGranted = SelectionGrabber.isAccessibilityGranted()
+        isInApplicationsFolder = Bundle.main.bundlePath.hasPrefix("/Applications/")
+        launchAtLogin = Self.readLaunchAtLogin()
+    }
+
+    func requestAccessibilityPermission() {
+        SelectionGrabber.requestAccessibilityPrompt()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            self?.refreshSystemStatus()
+        }
+    }
+
+    func openAccessibilitySettings() {
+        SelectionGrabber.openAccessibilitySettings()
     }
 
     func updateSettings(_ transform: (inout LingoBarSettings) -> Void) {
         transform(&settings)
         store.save(settings)
+    }
+
+    /// Triggered by global hotkey (⌥⇧T): captures selected text (or clipboard),
+    /// displays a live Floating Activity HUD, translates, and shows the result card.
+    func triggerQuickHotkeyTranslation() {
+        let lang = settings.language
+        NSSound(named: "Tink")?.play()
+        FloatingHUDController.shared.showLoading(
+            title: L10n.t("Çevriliyor...", "Translating...", lang: lang),
+            subtitle: L10n.t("Seçili metin veya pano okunuyor", "Reading selection or clipboard", lang: lang)
+        )
+
+        activeTask?.cancel()
+        activeTask = Task {
+            let captured = await SelectionGrabber.captureSelectedOrClipboardText()
+            guard !Task.isCancelled else { return }
+
+            guard !captured.text.isEmpty else {
+                FloatingHUDController.shared.showToast(
+                    icon: "exclamationmark.triangle.fill",
+                    message: L10n.t("Çevrilecek metin bulunamadı. Önce metin seçin veya kopyalayın.", "No text selected or in clipboard.", lang: lang),
+                    isError: true,
+                    duration: 2.4
+                )
+                return
+            }
+
+            self.sourceText = captured.text
+            self.isTranslating = true
+            self.errorMessage = nil
+
+            let preview = String(captured.text.prefix(48))
+            FloatingHUDController.shared.showLoading(
+                title: L10n.t("Çevriliyor...", "Translating...", lang: lang),
+                subtitle: preview
+            )
+
+            do {
+                let res = try await TranslationEngine.translate(
+                    text: captured.text,
+                    targetPreference: settings.targetLanguage,
+                    style: style,
+                    settings: settings
+                )
+                guard !Task.isCancelled else { return }
+                self.outputText = res.translatedText
+                let pair = "\(res.detectedSourceISO.uppercased()) → \(res.targetISO.uppercased())"
+                self.detectedPairLabel = pair
+                self.isTranslating = false
+                NSSound(named: "Pop")?.play()
+
+                FloatingHUDController.shared.showResult(
+                    pair: pair,
+                    translated: res.translatedText,
+                    copyLabel: L10n.t("Kopyala", "Copy", lang: lang),
+                    closeLabel: L10n.t("Kapat", "Close", lang: lang),
+                    onCopy: { [weak self] in
+                        self?.copyOutput()
+                        FloatingHUDController.shared.showToast(
+                            icon: "checkmark.circle.fill",
+                            message: L10n.t("Çeviri panoya kopyalandı", "Translation copied", lang: lang)
+                        )
+                    }
+                )
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.errorMessage = error.localizedDescription
+                self.isTranslating = false
+                FloatingHUDController.shared.showToast(
+                    icon: "xmark.octagon.fill",
+                    message: error.localizedDescription,
+                    isError: true,
+                    duration: 3.0
+                )
+            }
+        }
     }
 
     func translateNow() {
@@ -99,6 +200,7 @@ final class AppState: ObservableObject {
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
+        launchAtLoginError = nil
         if #available(macOS 13.0, *) {
             do {
                 if enabled {
@@ -106,7 +208,13 @@ final class AppState: ObservableObject {
                 } else {
                     try SMAppService.mainApp.unregister()
                 }
-            } catch {}
+            } catch {
+                launchAtLoginError = L10n.t(
+                    "Girişte başlatma için uygulamayı /Applications içine taşıyın.",
+                    "Move the app to /Applications to enable Launch at Login.",
+                    lang: settings.language
+                )
+            }
         }
         launchAtLogin = Self.readLaunchAtLogin()
     }

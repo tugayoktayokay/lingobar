@@ -13,6 +13,9 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if !state.accessibilityGranted {
+                permissionBanner
+            }
             Divider().opacity(0.4)
 
             if showAbout {
@@ -23,7 +26,7 @@ struct PopoverView: View {
                 translatorView
             }
         }
-        .frame(width: 380, height: 470)
+        .frame(width: 380, height: 500)
         .background(Color(NSColor.windowBackgroundColor))
     }
 
@@ -95,6 +98,32 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+
+    // MARK: - Setup & Permission Banner
+    private var permissionBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 11))
+                .foregroundColor(.orange)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.t("⌥⇧T Seçili Metin İzni Gerekli", "⌥⇧T Needs Accessibility", lang: lang))
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(L10n.t("Diğer uygulamalardan metin çekmek için izin verin.", "Grant permission to grab selected text.", lang: lang))
+                    .font(.system(size: 9.5))
+                    .foregroundColor(.secondary)
+            }
+            Spacer()
+            Button(L10n.t("İzin Ver", "Grant", lang: lang)) {
+                state.requestAccessibilityPermission()
+                state.openAccessibilitySettings()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.mini)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color.orange.opacity(0.11))
     }
 
     // MARK: - Main Translator View
@@ -295,7 +324,9 @@ struct PopoverView: View {
                         .textFieldStyle(.roundedBorder)
                         .controlSize(.small)
 
-                        Text("API Key (optional)").font(.system(size: 10.5)).foregroundColor(.secondary)
+                        Text(L10n.t("API Key (Keychain'de şifreli saklanır)", "API Key (stored in macOS Keychain)", lang: lang))
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.secondary)
                         SecureField("sk-...", text: Binding(
                             get: { state.settings.llmAPIKey },
                             set: { v in state.updateSettings { $0.llmAPIKey = v } }
@@ -307,11 +338,68 @@ struct PopoverView: View {
 
                 Divider().opacity(0.4)
 
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.t("Kurulum & Kısayollar", "Setup & Shortcuts", lang: lang))
+                        .font(.system(size: 12, weight: .semibold))
+
+                    HStack {
+                        Label(L10n.t("Hızlı Çeviri Kısayolu", "Quick Translate Shortcut", lang: lang), systemImage: "keyboard")
+                            .font(.system(size: 11.5))
+                        Spacer()
+                        Text("⌥ ⇧ T")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.accentColor.opacity(0.15))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+
+                    HStack {
+                        Image(systemName: state.accessibilityGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundColor(state.accessibilityGranted ? .green : .orange)
+                            .font(.system(size: 11))
+                        Text(L10n.t("Erişilebilirlik (Seçili Metin)", "Accessibility (Selected Text)", lang: lang))
+                            .font(.system(size: 11.5))
+                        Spacer()
+                        if !state.accessibilityGranted {
+                            Button(L10n.t("Tetikle", "Request", lang: lang)) {
+                                state.requestAccessibilityPermission()
+                                state.openAccessibilitySettings()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        } else {
+                            Text(L10n.t("Aktif", "Granted", lang: lang))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(.green)
+                        }
+                    }
+
+                    HStack {
+                        Image(systemName: state.isInApplicationsFolder ? "checkmark.circle.fill" : "info.circle.fill")
+                            .foregroundColor(state.isInApplicationsFolder ? .green : .secondary)
+                            .font(.system(size: 11))
+                        Text(state.isInApplicationsFolder
+                             ? L10n.t("/Applications içinde kurulu", "Installed in /Applications", lang: lang)
+                             : L10n.t("Girişte başlatma için /Applications'a taşıyın", "Move to /Applications for Login Item", lang: lang))
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                Divider().opacity(0.4)
+
                 Toggle(L10n.t("Oturum açıldığında başlat", "Launch at login", lang: lang), isOn: Binding(
                     get: { state.launchAtLogin },
                     set: { state.setLaunchAtLogin($0) }
                 ))
                 .font(.system(size: 12))
+
+                if let loginErr = state.launchAtLoginError {
+                    Text(loginErr)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.orange)
+                }
             }
             .padding(14)
         }

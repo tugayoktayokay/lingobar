@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Carbon
 
 @main
 struct LingoBarMain {
@@ -21,13 +22,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state = AppState()
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        updateStatusIcon(active: false)
         if let button = statusItem.button {
             button.action = #selector(togglePopover(_:))
             button.target = self
-            button.image = NSImage(systemSymbolName: "character.book.closed", accessibilityDescription: "LingoBar")
-            button.image?.isTemplate = true
         }
+
+        state.onActivityChanged = { [weak self] active in
+            self?.updateStatusIcon(active: active)
+        }
+
+        // Global shortcut: Option + Shift + T (keyCode 17 = 'T')
+        GlobalHotKeyManager.shared.register(
+            keyCode: 17,
+            modifiers: UInt32(optionKey | shiftKey)
+        ) { [weak self] in
+            self?.state.triggerQuickHotkeyTranslation()
+        }
+    }
+
+    private func updateStatusIcon(active: Bool) {
+        guard let button = statusItem.button else { return }
+        let symbolName = active ? "ellipsis.bubble.fill" : "character.book.closed"
+        button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "LingoBar")
+        button.image?.isTemplate = true
+        button.title = active ? " …" : ""
     }
 
     @objc private func togglePopover(_ sender: Any?) {
@@ -36,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return
         }
 
+        state.refreshSystemStatus()
         let pop = ensurePopover()
         guard let button = statusItem.button else { return }
         pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -52,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         pop.behavior = .transient
         pop.animates = false
         pop.delegate = self
-        pop.contentSize = NSSize(width: 380, height: 470)
+        pop.contentSize = NSSize(width: 380, height: 500)
         let host = NSHostingController(rootView: PopoverView(state: state))
         host.sizingOptions = .preferredContentSize
         pop.contentViewController = host

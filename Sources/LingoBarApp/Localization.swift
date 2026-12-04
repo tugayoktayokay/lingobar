@@ -2,7 +2,7 @@ import Foundation
 import LingoBarCore
 
 public enum L10n {
-    public static let appVersion = "1.0.0"
+    public static let appVersion = "1.1.0"
     public static let repoURL = URL(string: "https://github.com/tugayoktayokay/lingobar")!
 
     public static func isTurkish(_ lang: AppLanguage) -> Bool {

@@ -34,21 +34,44 @@ public struct LingoBarSettings: Codable, Equatable, Sendable {
 public final class SettingsStore {
     private let defaults: UserDefaults
     private let key = "dev.tugayoktayokay.lingobar.settings.v1"
+    private let useKeychain: Bool
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, useKeychain: Bool = true) {
         self.defaults = defaults
+        self.useKeychain = useKeychain
     }
 
     public func load() -> LingoBarSettings {
-        guard let data = defaults.data(forKey: key),
-              let decoded = try? JSONDecoder().decode(LingoBarSettings.self, from: data) else {
-            return LingoBarSettings()
+        var settings: LingoBarSettings
+        if let data = defaults.data(forKey: key),
+           let decoded = try? JSONDecoder().decode(LingoBarSettings.self, from: data) {
+            settings = decoded
+        } else {
+            settings = LingoBarSettings()
         }
-        return decoded
+
+        if useKeychain {
+            if !settings.llmAPIKey.isEmpty {
+                // Migrate legacy plaintext key from UserDefaults into macOS Keychain.
+                KeychainHelper.saveAPIKey(settings.llmAPIKey)
+                var scrubbed = settings
+                scrubbed.llmAPIKey = ""
+                if let cleanData = try? JSONEncoder().encode(scrubbed) {
+                    defaults.set(cleanData, forKey: key)
+                }
+            }
+            settings.llmAPIKey = KeychainHelper.loadAPIKey()
+        }
+        return settings
     }
 
     public func save(_ settings: LingoBarSettings) {
-        if let data = try? JSONEncoder().encode(settings) {
+        var toPersist = settings
+        if useKeychain {
+            KeychainHelper.saveAPIKey(settings.llmAPIKey)
+            toPersist.llmAPIKey = ""
+        }
+        if let data = try? JSONEncoder().encode(toPersist) {
             defaults.set(data, forKey: key)
         }
     }
