@@ -18,7 +18,6 @@ final class AppState: ObservableObject {
     @Published var copiedToast: Bool = false
     @Published var launchAtLogin: Bool = false
     @Published var launchAtLoginError: String?
-    @Published var accessibilityGranted: Bool = false
     @Published var isInApplicationsFolder: Bool = false
     @Published var availableModels: [String] = []
     @Published var isLoadingModels: Bool = false
@@ -36,20 +35,8 @@ final class AppState: ObservableObject {
     }
 
     func refreshSystemStatus() {
-        accessibilityGranted = SelectionGrabber.isAccessibilityGranted()
         isInApplicationsFolder = Bundle.main.bundlePath.hasPrefix("/Applications/")
         launchAtLogin = Self.readLaunchAtLogin()
-    }
-
-    func requestAccessibilityPermission() {
-        SelectionGrabber.requestAccessibilityPrompt()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            self?.refreshSystemStatus()
-        }
-    }
-
-    func openAccessibilitySettings() {
-        SelectionGrabber.openAccessibilitySettings()
     }
 
     func updateSettings(_ transform: (inout LingoBarSettings) -> Void) {
