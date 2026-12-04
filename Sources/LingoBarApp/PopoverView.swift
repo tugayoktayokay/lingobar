@@ -31,26 +31,29 @@ struct PopoverView: View {
             Divider()
             footer
         }
-        .frame(width: 395, height: 500)
+        .frame(width: 410, height: 510)
+        .background(.thickMaterial)
+        .scrollIndicators(.hidden)
     }
 
     // MARK: - Header
     private var header: some View {
         HStack(spacing: 8) {
             Image(systemName: "character.book.closed.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.accentColor)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             Text("LingoBar")
                 .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
 
             Text(state.detectedPairLabel)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.accentColor.opacity(0.14))
-                .foregroundColor(.accentColor)
-                .clipShape(Capsule())
-
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(Color.accentColor.gradient, in: Capsule())
             Spacer()
 
             Picker("", selection: $selectedTab) {
@@ -59,27 +62,27 @@ struct PopoverView: View {
                 Text(L10n.t("Hakkında", "About", lang: lang)).tag(Tab.about)
             }
             .pickerStyle(.segmented)
-            .frame(width: 215)
+            .frame(width: 200)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     private var footer: some View {
         HStack {
             Text("v\(L10n.appVersion)")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundColor(.secondary)
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(.primary.opacity(0.65))
             Spacer()
             Button(L10n.t("Çıkış", "Quit", lang: lang)) {
                 NSApplication.shared.terminate(nil)
             }
             .buttonStyle(.plain)
-            .font(.system(size: 11))
-            .foregroundColor(.secondary)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.primary.opacity(0.75))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
     // MARK: - Main Translator View
@@ -148,12 +151,17 @@ struct PopoverView: View {
                 }
 
                 TextEditor(text: $state.sourceText)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
                     .scrollContentBackground(.hidden)
-                    .padding(6)
+                    .padding(8)
                     .frame(height: 120)
-                    .background(Color.primary.opacity(0.05))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .background(Color.primary.opacity(0.09))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
             .padding(.horizontal, 12)
 
@@ -211,10 +219,13 @@ struct PopoverView: View {
                             Image(systemName: "doc.on.doc")
                             Text(L10n.t("Kopyala", "Copy", lang: lang))
                         }
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(state.outputText.isEmpty ? Color.primary.opacity(0.45) : Color.primary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(.accentColor)
                     .disabled(state.outputText.isEmpty)
                 }
 
@@ -231,14 +242,18 @@ struct PopoverView: View {
                         Text(state.outputText.isEmpty
                              ? L10n.t("Çeviri burada görünecek...", "Translation will appear here...", lang: lang)
                              : state.outputText)
-                            .font(.system(size: 12.5))
-                            .foregroundColor(state.outputText.isEmpty ? .secondary : .primary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(state.outputText.isEmpty ? Color.primary.opacity(0.6) : Color.primary)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
+                            .padding(10)
                     }
-                    .background(Color.primary.opacity(0.045))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .background(Color.primary.opacity(0.09))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
             }
             .padding(.horizontal, 12)
