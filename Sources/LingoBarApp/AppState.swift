@@ -18,6 +18,7 @@ final class AppState: ObservableObject {
     @Published var copiedToast: Bool = false
     @Published var launchAtLogin: Bool = false
     @Published var launchAtLoginError: String?
+    @Published var accessibilityGranted: Bool = false
     @Published var isInApplicationsFolder: Bool = false
     @Published var availableModels: [String] = []
     @Published var isLoadingModels: Bool = false
@@ -27,16 +28,66 @@ final class AppState: ObservableObject {
 
     private let store = SettingsStore()
     private var activeTask: Task<Void, Never>?
+    private var permissionPollTask: Task<Void, Never>?
+    private var axObserver: NSObjectProtocol?
 
     init() {
         self.settings = store.load()
         self.launchAtLogin = Self.readLaunchAtLogin()
         refreshSystemStatus()
+
+        axObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.accessibility.api"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                self?.refreshSystemStatus()
+            }
+        }
+    }
+
+    deinit {
+        permissionPollTask?.cancel()
+        if let axObserver {
+            DistributedNotificationCenter.default().removeObserver(axObserver)
+        }
     }
 
     func refreshSystemStatus() {
+        let granted = SelectionGrabber.isAccessibilityGranted()
+        accessibilityGranted = granted
+        if granted {
+            permissionPollTask?.cancel()
+            permissionPollTask = nil
+        }
         isInApplicationsFolder = Bundle.main.bundlePath.hasPrefix("/Applications/")
         launchAtLogin = Self.readLaunchAtLogin()
+    }
+
+    func requestAccessibilityPermission() {
+        let alreadyGranted = SelectionGrabber.requestAccessibilityPrompt()
+        accessibilityGranted = alreadyGranted
+        guard !alreadyGranted else { return }
+
+        SelectionGrabber.openAccessibilitySettings()
+        permissionPollTask?.cancel()
+        permissionPollTask = Task { [weak self] in
+            for _ in 0..<60 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                let granted = SelectionGrabber.isAccessibilityGranted()
+                await MainActor.run {
+                    self?.accessibilityGranted = granted
+                }
+                if granted { return }
+            }
+        }
+    }
+
+    func openAccessibilitySettings() {
+        SelectionGrabber.openAccessibilitySettings()
     }
 
     func updateSettings(_ transform: (inout LingoBarSettings) -> Void) {

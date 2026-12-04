@@ -13,6 +13,9 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if !state.accessibilityGranted {
+                permissionBanner
+            }
             Divider().opacity(0.4)
 
             if showAbout {
@@ -95,6 +98,31 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+
+    // MARK: - Setup & Permission Banner
+    private var permissionBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 11))
+                .foregroundColor(.orange)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.t("⌥⇧T Seçili Metin İzni Gerekli", "⌥⇧T Needs Accessibility", lang: lang))
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(L10n.t("Diğer uygulamalardan metin çekmek için izin verin.", "Grant permission to grab selected text.", lang: lang))
+                    .font(.system(size: 9.5))
+                    .foregroundColor(.secondary)
+            }
+            Spacer()
+            Button(L10n.t("İzin Ver", "Grant", lang: lang)) {
+                state.requestAccessibilityPermission()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.mini)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color.orange.opacity(0.11))
     }
 
     // MARK: - Main Translator View
@@ -376,6 +404,26 @@ struct PopoverView: View {
                             .padding(.vertical, 2)
                             .background(Color.accentColor.opacity(0.15))
                             .clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+
+                    HStack {
+                        Image(systemName: state.accessibilityGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundColor(state.accessibilityGranted ? .green : .orange)
+                            .font(.system(size: 11))
+                        Text(L10n.t("Erişilebilirlik (Seçili Metin)", "Accessibility (Selected Text)", lang: lang))
+                            .font(.system(size: 11.5))
+                        Spacer()
+                        if !state.accessibilityGranted {
+                            Button(L10n.t("İzin Ver", "Grant", lang: lang)) {
+                                state.requestAccessibilityPermission()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        } else {
+                            Text(L10n.t("Aktif", "Granted", lang: lang))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(.green)
+                        }
                     }
 
                     HStack {

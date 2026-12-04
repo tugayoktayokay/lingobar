@@ -55,7 +55,13 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+if [ -z "${SIGN_IDENTITY:-}" ]; then
+    AUTO_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development: Tugay/{print $2; exit}')"
+    if [ -z "$AUTO_IDENTITY" ]; then
+        AUTO_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/{print $2; exit}')"
+    fi
+    SIGN_IDENTITY="${AUTO_IDENTITY:--}"
+fi
 if [ "$SIGN_IDENTITY" = "-" ]; then
     codesign --force --deep --sign - "$APP_BUNDLE"
 else
