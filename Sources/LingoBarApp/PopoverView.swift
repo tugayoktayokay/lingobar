@@ -16,6 +16,7 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            UpdateBannerView(isTurkish: isTR)
             Divider()
 
             Group {
@@ -448,6 +449,8 @@ struct PopoverView: View {
             .foregroundColor(.secondary)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 24)
+
+            UpdateCheckButton(isTurkish: isTR)
 
             Button {
                 NSWorkspace.shared.open(L10n.repoURL)
