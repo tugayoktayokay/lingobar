@@ -20,6 +20,9 @@ final class AppState: ObservableObject {
     @Published var launchAtLoginError: String?
     @Published var accessibilityGranted: Bool = false
     @Published var isInApplicationsFolder: Bool = false
+    @Published var availableModels: [String] = []
+    @Published var isLoadingModels: Bool = false
+    @Published var modelFetchStatus: String?
 
     var onActivityChanged: ((Bool) -> Void)?
 
@@ -52,6 +55,59 @@ final class AppState: ObservableObject {
     func updateSettings(_ transform: (inout LingoBarSettings) -> Void) {
         transform(&settings)
         store.save(settings)
+    }
+
+    func fetchAvailableModels() {
+        guard !isLoadingModels else { return }
+        let lang = settings.language
+        let endpoint = settings.llmEndpoint
+        let key = settings.llmAPIKey
+        isLoadingModels = true
+        modelFetchStatus = nil
+
+        Task { [weak self] in
+            let models = (try? await TranslationEngine.fetchModels(endpoint: endpoint, apiKey: key)) ?? []
+            await MainActor.run {
+                guard let self else { return }
+                self.isLoadingModels = false
+                self.availableModels = models
+                if models.isEmpty {
+                    self.modelFetchStatus = L10n.t("Model bulunamadı — sunucu/key kontrol edin", "No models found — check endpoint/key", lang: lang)
+                } else {
+                    self.modelFetchStatus = L10n.t("\(models.count) model bulundu", "\(models.count) models found", lang: lang)
+                    if !models.contains(self.settings.llmModel), let first = models.first {
+                        self.updateSettings { $0.llmModel = first }
+                    }
+                }
+            }
+        }
+    }
+
+    func autoDiscoverLocalLLM() {
+        guard !isLoadingModels else { return }
+        let lang = settings.language
+        isLoadingModels = true
+        modelFetchStatus = L10n.t("Yerel sunucular taranıyor...", "Scanning local servers...", lang: lang)
+
+        Task { [weak self] in
+            let discovered = await TranslationEngine.discoverLocalServer()
+            await MainActor.run {
+                guard let self else { return }
+                self.isLoadingModels = false
+                if let found = discovered {
+                    self.availableModels = found.models
+                    self.updateSettings {
+                        $0.llmEndpoint = found.endpoint
+                        if let first = found.models.first {
+                            $0.llmModel = first
+                        }
+                    }
+                    self.modelFetchStatus = L10n.t("\(found.models.count) yerel model yakalandı", "Found \(found.models.count) local models", lang: lang)
+                } else {
+                    self.modelFetchStatus = L10n.t("Açık yerel sunucu bulunamadı (11434/1234/8080/8000)", "No local LLM server running", lang: lang)
+                }
+            }
+        }
     }
 
     /// Triggered by global hotkey (⌥⇧T): captures selected text (or clipboard),

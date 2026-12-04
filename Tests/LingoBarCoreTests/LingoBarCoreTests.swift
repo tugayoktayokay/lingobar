@@ -31,4 +31,22 @@ final class LingoBarCoreTests: XCTestCase {
         store.save(s)
         XCTAssertEqual(store.load(), s)
     }
+
+    func testModelDiscoveryEndpointAndParser() {
+        XCTAssertEqual(
+            TranslationEngine.modelsEndpoint(from: "http://localhost:11434/v1/chat/completions")?.absoluteString,
+            "http://localhost:11434/v1/models"
+        )
+        XCTAssertEqual(
+            TranslationEngine.modelsEndpoint(from: "https://api.groq.com/openai/v1")?.absoluteString,
+            "https://api.groq.com/openai/v1/models"
+        )
+        XCTAssertNil(TranslationEngine.modelsEndpoint(from: "file:///etc/hosts"))
+
+        let openAI = #"{"data":[{"id":"gpt-4.1-mini"},{"id":"gpt-4o"}]}"#.data(using: .utf8)!
+        XCTAssertEqual(TranslationEngine.parseModelsResponse(openAI), ["gpt-4.1-mini", "gpt-4o"])
+
+        let ollama = #"{"models":[{"name":"qwen2.5:7b"},{"name":"gemma2:9b"}]}"#.data(using: .utf8)!
+        XCTAssertEqual(TranslationEngine.parseModelsResponse(ollama), ["gemma2:9b", "qwen2.5:7b"])
+    }
 }

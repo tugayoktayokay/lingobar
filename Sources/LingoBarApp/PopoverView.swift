@@ -309,20 +309,68 @@ struct PopoverView: View {
                 if state.settings.backend == .localOrCustomLLM {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("OpenAI-Compatible Endpoint").font(.system(size: 10.5)).foregroundColor(.secondary)
-                        TextField("http://localhost:11434/v1/chat/completions", text: Binding(
-                            get: { state.settings.llmEndpoint },
-                            set: { v in state.updateSettings { $0.llmEndpoint = v } }
-                        ))
-                        .textFieldStyle(.roundedBorder)
-                        .controlSize(.small)
+                        HStack(spacing: 6) {
+                            TextField("http://localhost:11434/v1/chat/completions", text: Binding(
+                                get: { state.settings.llmEndpoint },
+                                set: { v in state.updateSettings { $0.llmEndpoint = v } }
+                            ))
+                            .textFieldStyle(.roundedBorder)
+                            .controlSize(.small)
+
+                            Button {
+                                state.autoDiscoverLocalLLM()
+                            } label: {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                                    .font(.system(size: 10.5))
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(state.isLoadingModels)
+                            .help(L10n.t("Yerel LLM sunucularını tara (Ollama / LM Studio / MLX)", "Auto-discover local LLM servers", lang: lang))
+                        }
 
                         Text("Model").font(.system(size: 10.5)).foregroundColor(.secondary)
-                        TextField("qwen2.5:7b", text: Binding(
-                            get: { state.settings.llmModel },
-                            set: { v in state.updateSettings { $0.llmModel = v } }
-                        ))
-                        .textFieldStyle(.roundedBorder)
-                        .controlSize(.small)
+                        HStack(spacing: 6) {
+                            TextField("qwen2.5:7b", text: Binding(
+                                get: { state.settings.llmModel },
+                                set: { v in state.updateSettings { $0.llmModel = v } }
+                            ))
+                            .textFieldStyle(.roundedBorder)
+                            .controlSize(.small)
+
+                            Button {
+                                state.fetchAvailableModels()
+                            } label: {
+                                if state.isLoadingModels {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(.system(size: 10.5))
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(state.isLoadingModels)
+                            .help(L10n.t("Endpoint'teki alt modelleri çek", "Fetch models from endpoint", lang: lang))
+                        }
+
+                        if !state.availableModels.isEmpty {
+                            Picker(L10n.t("Bulunan Modeller", "Detected Models", lang: lang), selection: Binding(
+                                get: { state.settings.llmModel },
+                                set: { v in state.updateSettings { $0.llmModel = v } }
+                            )) {
+                                ForEach(state.availableModels, id: \.self) { m in
+                                    Text(m).tag(m)
+                                }
+                            }
+                            .font(.system(size: 11))
+                        }
+
+                        if let status = state.modelFetchStatus {
+                            Text(status)
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary)
+                        }
 
                         Text(L10n.t("API Key (Keychain'de şifreli saklanır)", "API Key (stored in macOS Keychain)", lang: lang))
                             .font(.system(size: 10.5))
@@ -333,6 +381,11 @@ struct PopoverView: View {
                         ))
                         .textFieldStyle(.roundedBorder)
                         .controlSize(.small)
+                    }
+                    .onAppear {
+                        if state.availableModels.isEmpty {
+                            state.fetchAvailableModels()
+                        }
                     }
                 }
 
