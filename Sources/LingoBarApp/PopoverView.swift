@@ -4,8 +4,11 @@ import LingoBarCore
 
 struct PopoverView: View {
     @ObservedObject var state: AppState
-    @State private var showSettings = false
-    @State private var showAbout = false
+    @State private var selectedTab: Tab = .translate
+
+    enum Tab: Hashable {
+        case translate, settings, about
+    }
 
     private var lang: AppLanguage { state.settings.language }
     private var isTR: Bool { L10n.isTurkish(lang) }
@@ -13,21 +16,21 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if !state.accessibilityGranted {
-                permissionBanner
-            }
-            Divider().opacity(0.4)
+            Divider()
 
-            if showAbout {
-                aboutView
-            } else if showSettings {
-                settingsView
-            } else {
-                translatorView
+            Group {
+                switch selectedTab {
+                case .translate: translatorView
+                case .settings: settingsView
+                case .about: aboutView
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            Divider()
+            footer
         }
-        .frame(width: 380, height: 500)
-        .background(Color(NSColor.windowBackgroundColor))
+        .frame(width: 395, height: 500)
     }
 
     // MARK: - Header
@@ -49,86 +52,39 @@ struct PopoverView: View {
 
             Spacer()
 
-            Button {
-                showSettings = false
-                showAbout = false
-                state.pasteFromClipboardAndTranslate()
-            } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "doc.on.clipboard")
-                    Text(L10n.t("Panodan", "Paste", lang: lang))
-                }
-                .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(Color.primary.opacity(0.07))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+            Picker("", selection: $selectedTab) {
+                Text(L10n.t("Çeviri", "Translate", lang: lang)).tag(Tab.translate)
+                Text(L10n.t("Ayarlar", "Settings", lang: lang)).tag(Tab.settings)
+                Text(L10n.t("Hakkında", "About", lang: lang)).tag(Tab.about)
             }
-            .buttonStyle(.plain)
-            .help(L10n.t("Panodaki metni yapıştırıp hemen çevir", "Paste from clipboard & translate", lang: lang))
-
-            Button {
-                showAbout = false
-                showSettings.toggle()
-            } label: {
-                Image(systemName: showSettings ? "xmark.circle.fill" : "slider.horizontal.3")
-                    .font(.system(size: 12))
-                    .foregroundColor(.secondary)
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                showSettings = false
-                showAbout.toggle()
-            } label: {
-                Image(systemName: showAbout ? "xmark.circle.fill" : "info.circle")
-                    .font(.system(size: 12))
-                    .foregroundColor(.secondary)
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.secondary)
-            }
-            .buttonStyle(.plain)
+            .pickerStyle(.segmented)
+            .frame(width: 215)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, 9)
     }
 
-    // MARK: - Setup & Permission Banner
-    private var permissionBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "hand.raised.fill")
-                .font(.system(size: 11))
-                .foregroundColor(.orange)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(L10n.t("⌥⇧T Seçili Metin İzni Gerekli", "⌥⇧T Needs Accessibility", lang: lang))
-                    .font(.system(size: 10.5, weight: .semibold))
-                Text(L10n.t("Diğer uygulamalardan metin çekmek için izin verin.", "Grant permission to grab selected text.", lang: lang))
-                    .font(.system(size: 9.5))
-                    .foregroundColor(.secondary)
-            }
+    private var footer: some View {
+        HStack {
+            Text("v\(L10n.appVersion)")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundColor(.secondary)
             Spacer()
-            Button(L10n.t("İzin Ver", "Grant", lang: lang)) {
-                state.requestAccessibilityPermission()
+            Button(L10n.t("Çıkış", "Quit", lang: lang)) {
+                NSApplication.shared.terminate(nil)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.mini)
+            .buttonStyle(.plain)
+            .font(.system(size: 11))
+            .foregroundColor(.secondary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(Color.orange.opacity(0.11))
     }
 
     // MARK: - Main Translator View
     private var translatorView: some View {
         VStack(spacing: 9) {
-            // Target + Style Controls
+            // Target + Style + Paste Controls
             HStack(spacing: 6) {
                 Picker("", selection: Binding(
                     get: { state.settings.targetLanguage },
@@ -151,6 +107,24 @@ struct PopoverView: View {
                     .pickerStyle(.segmented)
                     .controlSize(.small)
                 }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    state.pasteFromClipboardAndTranslate()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "doc.on.clipboard")
+                        Text(L10n.t("Panodan", "Paste", lang: lang))
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .help(L10n.t("Panodaki metni yapıştırıp hemen çevir", "Paste from clipboard & translate", lang: lang))
             }
             .padding(.horizontal, 12)
             .padding(.top, 9)
