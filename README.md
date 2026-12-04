@@ -19,7 +19,11 @@ Built to replace heavy 160+ MB Electron/desktop translation apps with a crisp **
 
 Download the latest `.dmg` from **[GitHub Releases](https://github.com/tugayoktayokay/lingobar/releases)**, drag **LingoBar.app** to **Applications**, and launch.
 
-> If macOS Gatekeeper warns on first open, right-click → **Open** (or run `xattr -cr /Applications/LingoBar.app`).
+> **First launch (macOS Gatekeeper):** Since this free open-source build is ad-hoc signed (not Apple notarized), macOS will warn on first open. Run once in Terminal:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/LingoBar.app
+> ```
+> Or open **System Settings → Privacy & Security → Open Anyway**.
 
 ## Build from Source
 
